@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Coleta Parque Eldorado</title>
+<meta name="claude:search" content="Aplicativo de rastreamento do caminhão de coleta de lixo em tempo real. Mostra um mapa com a posição do caminhão, previsão de chegada na sua casa, placa, motorista, coletores, supervisor e horários das paradas. Os dados são uma simulação. Parecido com apps de ônibus e entrega.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eef2ec;--card:#fff;--ink:#1d2822;--mute:#5d6b63;--line:#d6ddd3;--map:#e3eadf;--street:#fff;--brand:#1f7a4d;--hi:#f2c230;--done:#9aa89f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121916;--card:#1b2420;--ink:#e8efe9;--mute:#9db0a4;--line:#2c3933;--map:#1f2b25;--street:#2f3d36;--brand:#4cc38a;--done:#5f6f66;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121916;--card:#1b2420;--ink:#e8efe9;--mute:#9db0a4;--line:#2c3933;--map:#1f2b25;--street:#2f3d36;--brand:#4cc38a;--done:#5f6f66;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 32px;display:grid;gap:16px;grid-template-columns:1fr}
+@media(min-width:820px){main{grid-template-columns:1.25fr 1fr}.full{grid-column:1/-1}}
+h1{font-size:1.6rem;line-height:1.15;margin:0;font-weight:800;letter-spacing:-.02em}
+h2{font-size:1rem;margin:0 0 10px;font-weight:800}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.eta{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.eta b{font-size:3rem;line-height:1;font-weight:800;color:var(--brand)}
+.mute{color:var(--mute);font-size:.9rem}
+.live{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:.85rem}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--brand);animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.mapbox{padding:0;overflow:hidden}
+svg{display:block;width:100%;height:auto}
+.plate{display:inline-block;border:2px solid var(--ink);border-radius:6px;padding:2px 10px;font-weight:800;letter-spacing:.12em;background:var(--hi);color:#1d2822;font-size:1.1rem}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px}
+dt{color:var(--mute);font-size:.9rem}dd{margin:0;font-weight:600}
+ol{list-style:none;margin:0;padding:0}
+li.stop{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+li.stop:first-child{border-top:0}
+.pin{width:14px;height:14px;border-radius:50%;border:3px solid var(--done);margin-left:4px}
+.st-done{color:var(--mute)}.st-done .pin{background:var(--done)}
+.st-next .pin{border-color:var(--brand);background:var(--hi)}
+.st-next{font-weight:800}
+.st-home .pin{border-color:var(--brand)}
+.tag{font-size:.75rem;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:6px;color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button,a.btn{font:inherit;font-weight:600;border-radius:10px;padding:9px 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;cursor:pointer}
+button:focus-visible,a.btn:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+a.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+:root[data-theme="dark"] a.btn.primary,.dk a.btn.primary{color:#0e1512}
+.note{font-size:.8rem;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+ <header class="full">
+  <span class="live"><span class="dot"></span><span id="status">Em rota</span></span>
+  <h1>Coleta Parque Eldorado</h1>
+  <div class="mute">Rua das Acácias, 120 · Coleta domiciliar, turno da manhã</div>
+ </header>
+
+ <section class="card" style="grid-column:1/-1">
+  <div class="eta"><b id="eta">--</b><span id="etaTxt" class="mute"></span></div>
+  <div id="etaSub" class="mute"></div>
+ </section>
+
+ <section class="card mapbox" aria-label="Mapa com a posição do caminhão">
+  <svg viewBox="0 0 600 420" role="img" aria-label="Mapa simulado do trajeto do caminhão">
+   <rect width="600" height="420" fill="var(--map)"/>
+   <g stroke="var(--street)" stroke-width="14" stroke-linecap="round" fill="none">
+    <path d="M20 360H580M20 250H580M20 130H580M20 60H580M40 20V400M180 20V400M360 20V400M540 20V400M450 20V400M270 20V400"/>
+   </g>
+   <rect x="195" y="265" width="70" height="80" rx="6" fill="var(--street)" opacity=".5"/>
+   <rect x="375" y="145" width="70" height="90" rx="6" fill="var(--street)" opacity=".5"/>
+   <path id="route" d="M40 360V250H180V130H360V300H540V60" fill="none" stroke="var(--done)" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round"/>
+   <path id="trail" d="M40 360V250H180V130H360V300H540V60" fill="none" stroke="var(--brand)" stroke-width="6" stroke-linecap="round"/>
+   <g id="stops"></g>
+   <g id="truck">
+    <circle r="22" fill="var(--hi)" opacity=".35"/>
+    <rect x="-15" y="-10" width="30" height="20" rx="4" fill="#f2c230" stroke="#1d2822" stroke-width="2"/>
+    <rect x="3" y="-7" width="9" height="8" rx="1" fill="#1d2822"/>
+    <circle cx="-8" cy="11" r="3.5" fill="#1d2822"/><circle cx="8" cy="11" r="3.5" fill="#1d2822"/>
+   </g>
+  </svg>
+ </section>
+
+ <section class="card">
+  <h2>Equipe e veículo</h2>
+  <dl>
+   <dt>Placa</dt><dd><span class="plate">SRB 5I40</span></dd>
+   <dt>Veículo</dt><dd>Compactador Trucado · nº 005</dd>
+   <dt>Motorista</dt><dd>Celso Roberto</dd>
+   <dt>Coletores</dt><dd>Ronney<br>Jhonatas<br>Tatu</dd>
+   <dt>Supervisor</dt><dd>Moises</dd>
+   <dt>Janela de coleta</dt><dd>06:00 às 14:00</dd>
+  </dl>
+  <div class="row"><a class="btn primary" href="tel:+5521990014639">Ligar para o supervisor</a><button id="rep" type="button">Avisar que não passou</button></div>
+  <div id="msg" class="note" role="status"></div>
+ </section>
+
+ <section class="card full">
+  <h2>Paradas e horários previstos</h2>
+  <ol id="list"></ol>
+  <p class="note">Dados simulados para demonstração. Em um app real, a posição viria do GPS do caminhão a cada poucos segundos.</p>
+ </section>
+</main>
+<script>
+(function(){
+var route=document.getElementById('route'),trail=document.getElementById('trail'),truck=document.getElementById('truck');
+var L=route.getTotalLength(),START=06*60+30,DUR=60;
+var stops=[["Rua do Mercado",0.04],["Av. Central",0.18],["Praça da Igreja",0.34],["Rua Dezenove, Lt06 Qd43",0.52,1],["Travessa Verde",0.7],["Rua do Campo",0.86],["Garagem municipal",1]];
+var g=document.getElementById('stops'),NS='http://www.w3.org/2000/svg';
+stops.forEach(function(s,i){var p=route.getPointAtLength(L*s[1]);s.p=p;var c=document.createElementNS(NS,'circle');c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',s[2]?10:6);c.setAttribute('fill',s[2]?'var(--brand)':'var(--card)');c.setAttribute('stroke','var(--brand)');c.setAttribute('stroke-width',3);g.appendChild(c);
+if(s[2]){var t=document.createElementNS(NS,'text');t.setAttribute('x',p.x+16);t.setAttribute('y',p.y+5);t.setAttribute('fill','var(--ink)');t.setAttribute('font-weight','800');t.setAttribute('font-size','15');t.textContent='Sua casa';g.appendChild(t);}});
+function fmt(m){m=Math.round(m);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+var t0=performance.now();
+function tick(now){
+ var f=(((now-t0)/1000)%(DUR+8))/DUR; if(f>1)f=1;
+ var p=route.getPointAtLength(L*f),q=route.getPointAtLength(Math.min(L,L*f+1));
+ truck.setAttribute('transform','translate('+p.x+','+p.y+')');
+ trail.style.strokeDasharray=(L*f)+' '+L;
+ var home=stops[3],hf=home[1],eta=document.getElementById('eta'),et=document.getElementById('etaTxt'),sub=document.getElementById('etaSub'),st=document.getElementById('status');
+ var left=(hf-f)*DUR;
+ if(f>=1){st.textContent='Rota concluída';eta.textContent='--';et.textContent='';sub.textContent='O caminhão chegou à garagem. Próxima coleta amanhã às 07:30.';}
+ else if(left<=0){st.textContent='Em rota';eta.textContent='Já passou';et.textContent='';sub.textContent='A coleta na sua rua foi feita às '+fmt(START+hf*DUR)+'.';}
+ else{st.textContent='Em rota';eta.textContent=left<1?'< 1':Math.round(left);et.textContent='min até a sua casa';sub.textContent='Previsão de chegada: '+fmt(START+f*DUR+left)+' · Posição atualizada agora';}
+ var h='';
+ stops.forEach(function(s,i){var next=stops.findIndex(function(x){return x[1]>f});var cls=s[1]<=f?'st-done':(i===next?'st-next':'');if(s[2])cls+=' st-home';
+  var lab=s[1]<=f?'Coletado':(i===next?'Próxima parada':'');
+  h+='<li class="stop '+cls+'"><span class="pin"></span><span>'+s[0]+(lab?'<span class="tag">'+lab+'</span>':'')+'</span><span>'+fmt(START+s[1]*DUR)+'</span></li>';});
+ var l=document.getElementById('list');if(l.dataset.k!==h){l.innerHTML=h;l.dataset.k=h;}
+ requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+document.getElementById('rep').onclick=function(){document.getElementById('msg').textContent='Aviso enviado ao supervisor Moisés. Você será avisado quando houver retorno.';};
+})();
+</script>
+</body>
+</html>
